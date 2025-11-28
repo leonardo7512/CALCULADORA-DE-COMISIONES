@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Comisiones Avanzada</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/litepicker/dist/css/litepicker.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>
+
+    <style>
+        :root { --bs-primary: #4361ee; --bs-success: #4cc9f0; --bs-warning: #f72585;}
+        * { font-family: 'Roboto', sans-serif; }
+        body { background-color: #f0f2f5; }
+        .main-container { max-width: 1300px; margin: 2rem auto; }
+        .card { box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: none; }
+        td[contenteditable="true"] { background-color: #fffde7; font-weight: bold; cursor: pointer; }
+        td[contenteditable="true"]:focus { background-color: #fff59d; outline: 2px solid var(--bs-warning); }
+        .choices__list--multiple .choices__item { background-color: var(--bs-primary); border-color: var(--bs-primary); }
+        .percentage-input { max-width: 100px; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="card p-4">
+        <h1 class="mb-4 text-center"><i class="fas fa-calculator me-2"></i> Calculadora de Comisiones Avanzada</h1>
+        
+        <div class="card p-3 mb-4 bg-light border">
+             <label for="fileInput" class="form-label fs-5"><strong>Paso 1:</strong> Cargar archivo de ventas (.csv)</label>
+             <input type="file" id="fileInput" class="form-control form-control-lg" accept=".csv">
+        </div>
+
+        <div id="filter-section" class="card p-3 mb-4" style="display: none;">
+             <h5 class="mb-3"><strong>Paso 2:</strong> Filtra tus datos</h5>
+             
+             <div class="mb-3">
+                 <label class="form-label fw-bold">⚡ Selección Rápida de Fechas</label>
+                 <div class="d-flex gap-2 flex-wrap">
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('mesActual')">📅 Mes Actual</button>
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('mesAnterior')">⏮️ Mes Anterior</button>
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('ultimos3Meses')">📊 Últimos 3 Meses</button>
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('ultimos6Meses')">📈 Últimos 6 Meses</button>
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('anoActual')">📆 Año Actual</button>
+                     <button type="button" class="btn btn-outline-primary btn-sm" onclick="aplicarRangoRapido('anoAnterior')">🗓️ Año Anterior</button>
+                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarRangoRapido('todoElRango')">🌐 Todos los Datos</button>
+                 </div>
+             </div>
+
+             <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">📅 Rango de Fechas (Manual)</label>
+                    <input type="text" id="dateRangePicker" class="form-control">
+                    <input type="hidden" id="startDate">
+                    <input type="hidden" id="endDate">
+                    <small class="text-muted">O usa los botones de arriba para seleccionar rápidamente</small>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">🧑‍💼 Vendedores (para reporte selectivo)</label>
+                    <select id="vendedorFilter" multiple></select>
+                </div>
+             </div>
+        </div>
+
+        <div id="percentage-section" class="card p-3 mb-4" style="display: none;">
+            <h5 class="mb-3"><strong>Paso 2.5:</strong> Gestionar Porcentajes de Comisión</h5>
+            <p class="text-muted small">Ajusta los porcentajes aquí. Los cambios se usarán para el próximo cálculo.</p>
+            <div id="percentage-manager-container" class="row"></div>
+        </div>
+
+        <div class="card p-3 mb-4">
+            <h5 class="mb-3"><strong>Paso 3:</strong> Generar Reporte</h5>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label for="input-generado-por" class="form-label">Informe generado por (opcional)</label>
+                    <input type="text" class="form-control" id="input-generado-por" placeholder="Tu nombre para los reportes PDF...">
+                </div>
+                <div class="col-md-3">
+                    <button id="btn-calcular-comisiones" class="btn btn-success btn-lg w-100" disabled><i class="fas fa-user-check"></i> Calcular (Seleccionados)</button>
+                </div>
+                <div class="col-md-3">
+                    <button id="btn-calcular-global" class="btn btn-secondary btn-lg w-100" disabled><i class="fas fa-globe"></i> Calcular (Global)</button>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-4">
+
+        <h2 class="mb-3"><i class="fas fa-table me-2"></i> Resultados</h2>
+        <div id="comision-report-container">
+             <div class="alert alert-info">Carga un archivo para empezar.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- Variables Globales y Configuración ---
+let rawData = [], filteredData = [], comisionesData = [], anotacionesAjustes = []; // NUEVO: anotacionesAjustes
+let choicesInstances = {}, datePicker, editablePorcentajes = {};
+let minDateFromCSV, maxDateFromCSV;
+const { jsPDF } = window.jspdf;
+const PORCENTAJES_BASE = { 'ANDREA FUENTES': 0.049, 'LEONARDO CASTRO': 0.049, 'FRANCISCA CONTRERAS': 0.035, 'YEIMY REALPE': 0.035, 'JOSELYN GÓMEZ': 0.035, 'LESLIE RIOS': 0.03 };
+const PORCENTAJE_POR_DEFECTO = 0.03;
+
+// --- Event Listeners Principales ---
+document.getElementById('fileInput').addEventListener('change', handleFile);
+document.getElementById('btn-calcular-comisiones').addEventListener('click', () => generarReporteSelectivo());
+document.getElementById('btn-calcular-global').addEventListener('click', () => generarReporteGlobal());
+
+// --- Lógica de Lectura y Procesamiento de Archivo ---
+function handleFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        procesarCSV(e.target.result);
+        event.target.value = null; 
+    };
+    reader.readAsText(file, 'ISO-8851-1');
+}
+
+function procesarCSV(csvText) {
+    try {
+        const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+        if (lines.length < 2) throw new Error("El archivo CSV está vacío.");
+        const delimiter = lines[0].includes(';') ? ';' : ',';
+        const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^"|"$/g, '').trim());
+        const requiredHeaders = ['Fecha de Emisión', 'Venta Total Bruta', 'Vendedor', 'SKU'];
+        const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
+        if (missingHeaders.length > 0) throw new Error(`Faltan columnas: ${missingHeaders.join(', ')}.`);
+        
+        rawData = lines.slice(1).map(line => {
+            const values = line.split(delimiter);
+            const row = {};
+            headers.forEach((header, index) => { row[header] = values[index] ? values[index].trim() : ''; });
+            const ventaBruta = leerNumeroChileno(row['Venta Total Bruta']);
+            const esNotaCredito = (row['Tipo de Documento'] || '').toLowerCase().includes('nota de credito');
+            const factor = esNotaCredito ? -1 : 1;
+            return {
+                fecha: parseFechaFlexible(row['Fecha de Emisión']),
+                vendedor: row['Vendedor'] || 'Sin Vendedor',
+                producto: row['Producto / Servicio + Variante'] || 'Sin Producto',
+                sku: row['SKU'] || 'S/SKU',
+                documento: row['Numero Documento'] || 'N/A',
+                ventaNeta: (ventaBruta / 1.19) * factor,
+            };
+        }).filter(row => row.fecha instanceof Date);
+
+        if (rawData.length === 0) throw new Error("No se procesaron filas. Verifique formato de fechas y números.");
+
+        alert(`✅ Archivo cargado. Se procesaron ${rawData.length} registros.`);
+        
+        document.getElementById('filter-section').style.display = 'block';
+        
+        renderPercentageManager();
+        poblarFiltrosIniciales();
+        
+        ['percentage-section'].forEach(id => document.getElementById(id).style.display = 'block');
+        ['btn-calcular-comisiones', 'btn-calcular-global'].forEach(id => document.getElementById(id).disabled = false);
+        
+        aplicarYActualizarFiltros();
+
+    } catch (error) { 
+        alert(error.message); 
+    }
+}
+
+// --- Lógica de Gestión de Porcentajes y Filtros ---
+function renderPercentageManager() {
+    const container = document.getElementById('percentage-manager-container');
+    container.innerHTML = '';
+    const todosLosVendedores = [...new Set(rawData.map(r => r.vendedor))].filter(Boolean).sort();
+    
+    editablePorcentajes = {};
+    todosLosVendedores.forEach(vendedor => {
+        editablePorcentajes[vendedor] = PORCENTAJES_BASE[vendedor.toUpperCase()] || PORCENTAJE_POR_DEFECTO;
+    });
+
+    Object.entries(editablePorcentajes).forEach(([vendedor, porcentaje]) => {
+        const col = document.createElement('div');
+        col.className = 'col-md-4 mb-2';
+        col.innerHTML = `
+            <div class="input-group">
+                <span class="input-group-text">${vendedor}</span>
+                <input type="number" class="form-control percentage-input" value="${(porcentaje * 100).toFixed(1)}" step="0.1" data-vendedor="${vendedor}" oninput="updatePercentage(event)">
+                <span class="input-group-text">%</span>
+            </div>`;
+        container.appendChild(col);
+    });
+}
+
+function updatePercentage(event) {
+    const input = event.target;
+    const vendedor = input.dataset.vendedor;
+    const nuevoPorcentaje = parseFloat(input.value) / 100;
+
+    if (!isNaN(nuevoPorcentaje)) {
+        editablePorcentajes[vendedor] = nuevoPorcentaje;
+        document.getElementById('comision-report-container').innerHTML = `<div class="alert alert-warning">Porcentaje de <strong>${vendedor}</strong> actualizado. Vuelve a calcular las comisiones.</div>`;
+    }
+}
+
+function poblarFiltrosIniciales() {
+    const fechas = rawData.map(r => r.fecha.getTime());
+    minDateFromCSV = new Date(Math.min(...fechas));
+    maxDateFromCSV = new Date(Math.max(...fechas));
+    const formatDateForInput = (date) => date.toISOString().split('T')[0];
+
+    if (datePicker) datePicker.destroy();
+    datePicker = new Litepicker({
+        element: document.getElementById('dateRangePicker'),
+        singleMode: false, lang: 'es-ES', format: 'DD/MM/YYYY',
+        setup: (picker) => {
+            picker.on('selected', (date1, date2) => {
+                if (date1 && date2) {
+                    document.getElementById('startDate').value = formatDateForInput(date1.dateInstance);
+                    document.getElementById('endDate').value = formatDateForInput(date2.dateInstance);
+                    aplicarYActualizarFiltros();
+                }
+            });
+        },
+    });
+    datePicker.setDateRange(minDateFromCSV, maxDateFromCSV);
+    document.getElementById('startDate').value = formatDateForInput(minDateFromCSV);
+    document.getElementById('endDate').value = formatDateForInput(maxDateFromCSV);
+
+    inicializarChoices('vendedorFilter', 'Todos los vendedores', true);
+    poblarSelectSimple('vendedorFilter', Object.keys(editablePorcentajes), true);
+    
+    document.getElementById('vendedorFilter').addEventListener('change', aplicarYActualizarFiltros);
+}
+
+function aplicarRangoRapido(tipo) {
+    if (!minDateFromCSV || !maxDateFromCSV) { alert("Primero carga un archivo CSV."); return; }
+    const hoy = new Date();
+    let inicioRango, finRango;
+    const formatDateForInput = (date) => date.toISOString().split('T')[0];
+    switch(tipo) {
+        case 'mesActual': inicioRango = new Date(hoy.getFullYear(), hoy.getMonth(), 1); finRango = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0); break;
+        case 'mesAnterior': inicioRango = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1); finRango = new Date(hoy.getFullYear(), hoy.getMonth(), 0); break;
+        case 'ultimos3Meses': inicioRango = new Date(hoy.getFullYear(), hoy.getMonth() - 3, 1); finRango = hoy; break;
+        case 'ultimos6Meses': inicioRango = new Date(hoy.getFullYear(), hoy.getMonth() - 6, 1); finRango = hoy; break;
+        case 'anoActual': inicioRango = new Date(hoy.getFullYear(), 0, 1); finRango = new Date(hoy.getFullYear(), 11, 31); break;
+        case 'anoAnterior': inicioRango = new Date(hoy.getFullYear() - 1, 0, 1); finRango = new Date(hoy.getFullYear() - 1, 11, 31); break;
+        case 'todoElRango': inicioRango = minDateFromCSV; finRango = maxDateFromCSV; break;
+        default: return;
+    }
+    if (inicioRango < minDateFromCSV) inicioRango = minDateFromCSV;
+    if (finRango > maxDateFromCSV) finRango = maxDateFromCSV;
+    if (datePicker) datePicker.setDateRange(inicioRango, finRango);
+    document.getElementById('startDate').value = formatDateForInput(inicioRango);
+    document.getElementById('endDate').value = formatDateForInput(finRango);
+    aplicarYActualizarFiltros();
+}
+
+function aplicarYActualizarFiltros() {
+    if (rawData.length === 0) return;
+    const startDate = new Date(document.getElementById('startDate').value + 'T00:00:00Z');
+    const endDate = new Date(document.getElementById('endDate').value + 'T23:59:59Z');
+    const selectedVendedores = choicesInstances['vendedorFilter'] ? choicesInstances['vendedorFilter'].getValue(true) : [];
+    filteredData = rawData.filter(r => r.fecha >= startDate && r.fecha <= endDate && (selectedVendedores.length === 0 || selectedVendedores.includes(r.vendedor)));
+    document.getElementById('comision-report-container').innerHTML = `<div class="alert alert-success">Filtros aplicados. Se encontraron <strong>${filteredData.length}</strong> registros. Ahora puedes generar un reporte.</div>`;
+}
+
+// --- Lógica de Cálculo y Generación de Reportes ---
+function generarReporteSelectivo() {
+    const selectedVendedores = choicesInstances['vendedorFilter']?.getValue(true) || [];
+    if (selectedVendedores.length === 0) { alert("Para el reporte selectivo, debes elegir al menos un vendedor en el filtro."); return; }
+    const dataCalculada = _calcularComisionesBase();
+    const dataParaMostrar = dataCalculada.filter(row => selectedVendedores.includes(row.Vendedor));
+    mostrarInformeComisiones(dataParaMostrar, "Reporte para Vendedores Seleccionados");
+}
+
+function generarReporteGlobal() {
+    const dataCalculada = _calcularComisionesBase();
+    mostrarInformeComisiones(dataCalculada, "Reporte Global (Todos los Vendedores en Rango de Fechas)");
+}
+
+function _calcularComisionesBase() {
+    if (filteredData.length === 0) { alert("No hay datos que cumplan con los filtros seleccionados."); return []; }
+    const skus = { transporte: ["FC12410", "FC12421", "FC12422"], mp: ["FC12450"], getnet: ["FC12451"] };
+    let dataPorVendedor = {};
+    const vendedoresEnFiltro = [...new Set(filteredData.map(r => r.vendedor))];
+    vendedoresEnFiltro.forEach(vendedor => {
+        dataPorVendedor[vendedor] = { 'Venta Neta': 0, 'Transporte': 0, 'Comis MP': 0, 'Comis Getnet': 0, 'Credito Mas': 0, 'Credito Menos': 0, 'Otros Ajustes': 0, 'Porcentaje': editablePorcentajes[vendedor] || PORCENTAJE_POR_DEFECTO };
+    });
+    filteredData.forEach(row => {
+        const vendedor = row.vendedor;
+        dataPorVendedor[vendedor]['Venta Neta'] += row.ventaNeta;
+        if (skus.transporte.includes(row.sku)) dataPorVendedor[vendedor]['Transporte'] += row.ventaNeta;
+        else if (skus.mp.includes(row.sku)) dataPorVendedor[vendedor]['Comis MP'] += row.ventaNeta;
+        else if (skus.getnet.includes(row.sku)) dataPorVendedor[vendedor]['Comis Getnet'] += row.ventaNeta;
+    });
+    return Object.entries(dataPorVendedor).map(([vendedor, data]) => ({ Vendedor: vendedor, ...data }));
+}
+
+// --- Lógica de Visualización y Edición ---
+function mostrarInformeComisiones(data, titulo) {
+    comisionesData = data;
+    anotacionesAjustes = []; // Limpiar anotaciones al generar un nuevo reporte
+    const container = document.getElementById('comision-report-container');
+    if(data.length === 0){ container.innerHTML = `<div class="alert alert-warning">No hay datos para mostrar con los criterios seleccionados.</div>`; return; }
+    
+    const rowsHtml = data.map((row, index) => {
+        const ajuste = row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes'];
+        const comisionFinal = ajuste * row['Porcentaje'];
+        return `<tr data-vendedor="${row.Vendedor}">
+            <td><button class="btn btn-sm btn-danger me-2" onclick="exportarPDFIndividual('${row.Vendedor.replace(/'/g, "\\'")}')"><i class="fas fa-file-pdf"></i></button>${row.Vendedor}</td>
+            <td>${formatearDinero(row['Venta Neta'])}</td>
+            <td>${formatearDinero(row['Transporte'])}</td>
+            <td>${formatearDinero(row['Comis MP'])}</td>
+            <td>${formatearDinero(row['Comis Getnet'])}</td>
+            <td contenteditable="true" data-field="Credito Mas" onblur="recalcularFila(event, 'Credito Mas')">${row['Credito Mas']}</td>
+            <td contenteditable="true" data-field="Credito Menos" onblur="recalcularFila(event, 'Credito Menos')">${row['Credito Menos']}</td>
+            <td contenteditable="true" data-field="Otros Ajustes" onblur="recalcularFila(event, 'Otros Ajustes')">${row['Otros Ajustes']}</td>
+            <td class="fw-bold" data-field="Ajuste">${formatearDinero(ajuste)}</td>
+            <td>${(row.Porcentaje * 100).toFixed(1)}%</td>
+            <td class="fw-bold table-success" data-field="Comision Final">${formatearDinero(comisionFinal)}</td>
+        </tr>`;
+    }).join('');
+
+    const totalGeneralComision = data.reduce((total, row) => total + (row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes']) * row['Porcentaje'], 0);
+    
+    container.innerHTML = `
+    <div class="table-responsive">
+        <h3 class="mt-4">${titulo}</h3>
+        <p class="text-muted">Edita las celdas amarillas, exporta tus reportes o usa el formulario de abajo para añadir ajustes detallados.</p>
+        <table class="table table-bordered table-hover table-sm">
+            <thead class="table-dark">
+                <tr><th>Vendedor</th><th>Venta Neta</th><th>Transporte</th><th>Comis. MP</th><th>Comis. Getnet</th><th>Crédito (+)</th><th>Crédito (-)</th><th>Otros Ajustes (+/-)</th><th>Base Ajustada</th><th>%</th><th>Comisión Final</th></tr>
+            </thead>
+            <tbody id="comisiones-tbody">${rowsHtml}</tbody>
+            <tfoot>
+                <tr class="table-dark"><td colspan="10" class="text-end fw-bold">TOTAL A PAGAR:</td><td id="total-general-comision" class="fw-bold">${formatearDinero(totalGeneralComision)}</td></tr>
+            </tfoot>
+        </table>
+    </div>
+    
+    <div class="card p-3 my-4">
+        <h4 class="mb-3">Herramientas de Informe</h4>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+            <button class="btn btn-primary" onclick="exportarPDFGlobal()"><i class="fas fa-file-pdf"></i> Exportar a PDF</button>
+            <button class="btn btn-info" onclick="exportarExcel()"><i class="fas fa-file-excel"></i> Exportar a Excel</button>
+            <label for="importExcelInput" class="btn btn-secondary mb-0"><i class="fas fa-file-upload"></i> Importar desde Excel</label>
+            <input type="file" id="importExcelInput" accept=".xlsx, .xls" style="display: none;">
+        </div>
+        <small class="text-muted mt-2">Usa "Importar Vista" para cargar un reporte de Excel previamente guardado y restaurar los ajustes.</small>
+    </div>
+
+    <div class="card p-3 my-4">
+        <h4 class="mb-3">Anotaciones de Ajustes Manuales</h4>
+        <div class="row g-3 align-items-end p-2 border rounded bg-light">
+            <div class="col-md-3">
+                <label for="ajuste-vendedor" class="form-label">Vendedor</label>
+                <select id="ajuste-vendedor" class="form-select"></select>
+            </div>
+            <div class="col-md-2">
+                <label for="ajuste-tipo" class="form-label">Tipo de Ajuste</label>
+                <select id="ajuste-tipo" class="form-select">
+                    <option value="Credito Mas">Crédito (+)</option>
+                    <option value="Credito Menos">Crédito (-)</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="ajuste-referencia" class="form-label">Referencia (N° NV, Motivo, etc.)</label>
+                <input type="text" id="ajuste-referencia" class="form-control" placeholder="Ej: NV 12345">
+            </div>
+            <div class="col-md-2">
+                <label for="ajuste-valor" class="form-label">Valor Neto</label>
+                <input type="number" id="ajuste-valor" class="form-control" placeholder="0">
+            </div>
+            <div class="col-md-1">
+                <button id="btn-agregar-ajuste" class="btn btn-success w-100"><i class="fas fa-plus"></i></button>
+            </div>
+        </div>
+        <div id="lista-anotaciones-container" class="mt-3"></div>
+    </div>
+    <div class="card p-3">
+        <h4 class="mb-3">Cálculo Adicional (0.5%)</h4>
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5"><label>Vendedores (en esta vista):</label><select id="vendedor-selector-005" multiple></select></div>
+            <div class="col-md-4"><label>Monto Adicional:</label><input id="input-monto-adicional" type="number" class="form-control" placeholder="0"></div>
+            <div class="col-md-3"><label>&nbsp;</label><button class="btn btn-warning w-100" onclick="calcularAdicional005()">Calcular 0.5%</button></div>
+        </div>
+        <div id="resultado-005-container" class="alert alert-warning mt-3" style="display:none;"></div>
+    </div>`;
+    
+    document.getElementById('importExcelInput').addEventListener('change', handleImportExcelState);
+    
+    // Poblar y activar listeners para las nuevas secciones
+    const vendedoresOptions = data.map(r => `<option value="${r.Vendedor}">${r.Vendedor}</option>`).join('');
+    document.getElementById('ajuste-vendedor').innerHTML = vendedoresOptions;
+    document.getElementById('btn-agregar-ajuste').addEventListener('click', agregarAjuste);
+
+    inicializarChoices('vendedor-selector-005', 'Seleccionar Vendedores...', true);
+    poblarSelectSimple('vendedor-selector-005', data.map(r => r.Vendedor));
+    renderizarAnotaciones(); // Renderizar por si hay datos previos (aunque se limpian)
+}
+
+function recalcularFila(event, field) {
+    const cell = event.target;
+    const value = parseFloat(cell.textContent) || 0;
+    const vendedor = cell.closest('tr').dataset.vendedor;
+    
+    const rowIndex = comisionesData.findIndex(r => r.Vendedor === vendedor);
+    if (rowIndex === -1) return;
+
+    comisionesData[rowIndex][field] = value;
+    refrescarTablaYTotal();
+}
+
+// --- Lógica de Anotaciones ---
+function agregarAjuste() {
+    const vendedor = document.getElementById('ajuste-vendedor').value;
+    const tipo = document.getElementById('ajuste-tipo').value;
+    const referencia = document.getElementById('ajuste-referencia').value.trim();
+    const valor = parseFloat(document.getElementById('ajuste-valor').value) || 0;
+
+    if (!vendedor || valor === 0) {
+        alert("Por favor, selecciona un vendedor e ingresa un valor mayor a cero.");
+        return;
+    }
+    if (referencia === '') {
+        alert("Por favor, ingresa una referencia o motivo para el ajuste.");
+        return;
+    }
+
+    // 1. Guardar la anotación
+    anotacionesAjustes.push({ vendedor, tipo, referencia, valor });
+
+    // 2. Actualizar el dato maestro (comisionesData)
+    const dataIndex = comisionesData.findIndex(r => r.Vendedor === vendedor);
+    if (dataIndex !== -1) {
+        comisionesData[dataIndex][tipo] += valor;
+    }
+
+    // 3. Refrescar la UI
+    refrescarTablaYTotal();
+    renderizarAnotaciones();
+
+    // 4. Limpiar formulario
+    document.getElementById('ajuste-referencia').value = '';
+    document.getElementById('ajuste-valor').value = '';
+}
+
+function eliminarAjuste(index) {
+    const ajusteEliminado = anotacionesAjustes[index];
+    if (!ajusteEliminado) return;
+
+    // 1. Revertir el cambio en el dato maestro (comisionesData)
+    const dataIndex = comisionesData.findIndex(r => r.Vendedor === ajusteEliminado.vendedor);
+    if (dataIndex !== -1) {
+        comisionesData[dataIndex][ajusteEliminado.tipo] -= ajusteEliminado.valor;
+    }
+    
+    // 2. Eliminar la anotación del array
+    anotacionesAjustes.splice(index, 1);
+
+    // 3. Refrescar la UI
+    refrescarTablaYTotal();
+    renderizarAnotaciones();
+}
+
+function renderizarAnotaciones() {
+    const container = document.getElementById('lista-anotaciones-container');
+    if (anotacionesAjustes.length === 0) {
+        container.innerHTML = `<p class="text-center text-muted mt-3">No hay anotaciones para este reporte.</p>`;
+        return;
+    }
+
+    const rows = anotacionesAjustes.map((item, index) => {
+        const esCreditoPositivo = item.tipo === 'Credito Mas';
+        const badgeClass = esCreditoPositivo ? 'bg-success' : 'bg-danger';
+        const tipoTexto = esCreditoPositivo ? 'Crédito (+)' : 'Crédito (-)';
+        
+        return `<tr>
+            <td>${item.vendedor}</td>
+            <td><span class="badge ${badgeClass}">${tipoTexto}</span></td>
+            <td>${item.referencia}</td>
+            <td>${formatearDinero(item.valor)}</td>
+            <td><button class="btn btn-sm btn-outline-danger" onclick="eliminarAjuste(${index})"><i class="fas fa-trash-alt"></i></button></td>
+        </tr>`;
+    }).join('');
+
+    container.innerHTML = `
+        <h5 class="mt-4">Detalle de Ajustes</h5>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped">
+                <thead class="table-light">
+                    <tr><th>Vendedor</th><th>Tipo</th><th>Referencia/Motivo</th><th>Valor</th><th>Acción</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+}
+
+// NUEVA FUNCIÓN OPTIMIZADA para refrescar la tabla sin redibujar todo
+function refrescarTablaYTotal() {
+    let totalGeneralComision = 0;
+    
+    document.querySelectorAll('#comisiones-tbody tr').forEach(tr => {
+        const vendedorNombre = tr.dataset.vendedor;
+        const rowData = comisionesData.find(r => r.Vendedor === vendedorNombre);
+        if (!rowData) return;
+
+        // Actualizar celdas editables en la tabla
+        tr.querySelector('[data-field="Credito Mas"]').textContent = rowData['Credito Mas'];
+        tr.querySelector('[data-field="Credito Menos"]').textContent = rowData['Credito Menos'];
+        tr.querySelector('[data-field="Otros Ajustes"]').textContent = rowData['Otros Ajustes'];
+        
+        const ajuste = rowData['Venta Neta'] - rowData['Transporte'] - rowData['Comis MP'] - rowData['Comis Getnet'] + rowData['Credito Mas'] - rowData['Credito Menos'] + rowData['Otros Ajustes'];
+        const comisionFinal = ajuste * rowData['Porcentaje'];
+        totalGeneralComision += comisionFinal;
+        
+        tr.querySelector('[data-field="Ajuste"]').textContent = formatearDinero(ajuste);
+        tr.querySelector('[data-field="Comision Final"]').textContent = formatearDinero(comisionFinal);
+    });
+
+    document.getElementById('total-general-comision').textContent = formatearDinero(totalGeneralComision);
+}
+
+
+// --- Lógica de Exportación y Utilidades ---
+function handleImportExcelState(event) {
+    const file = event.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(worksheet);
+            if (json.length === 0) throw new Error("El archivo Excel está vacío.");
+            const requiredKeys = ['Vendedor', 'Venta Neta', 'Porcentaje', 'Credito (+)', 'Credito (-)'];
+            if (requiredKeys.filter(k => !Object.keys(json[0]).includes(k)).length > 0) throw new Error(`El archivo no es válido.`);
+            const importedData = json.map(row => ({
+                'Vendedor': row['Vendedor'], 'Venta Neta': parseFloat(row['Venta Neta']) || 0,
+                'Transporte': parseFloat(row['Descuento Transporte']) || 0, 'Comis MP': parseFloat(row['Descuento Comis. MP']) || 0,
+                'Comis Getnet': parseFloat(row['Descuento Comis. Getnet']) || 0, 'Credito Mas': parseFloat(row['Credito (+)']) || 0,
+                'Credito Menos': parseFloat(row['Credito (-)']) || 0, 'Otros Ajustes': parseFloat(row['Otros Ajustes']) || 0,
+                'Porcentaje': parseFloat(row['Porcentaje']) || 0,
+            }));
+            mostrarInformeComisiones(importedData, "Reporte Importado desde Excel");
+            document.getElementById('filter-section').style.display = 'none';
+            document.getElementById('percentage-section').style.display = 'none';
+            alert(`✅ Reporte importado con éxito.`);
+        } catch (error) { alert(`Error al importar: ${error.message}`); } 
+        finally { event.target.value = null; }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function calcularAdicional005() {
+    const selectedVendedores = choicesInstances['vendedor-selector-005']?.getValue(true) || [];
+    const montoAdicional = parseFloat(document.getElementById('input-monto-adicional').value) || 0;
+    let baseSeleccionada = comisionesData.reduce((sum, row) => {
+        if (selectedVendedores.includes(row.Vendedor)) {
+            const ajuste = row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes'];
+            return sum + ajuste;
+        }
+        return sum;
+    }, 0);
+    const baseTotal = baseSeleccionada + montoAdicional;
+    const resultado = baseTotal * 0.005;
+    const container = document.getElementById('resultado-005-container');
+    container.innerHTML = `Base Cálculo: ${formatearDinero(baseTotal)} | <strong>Resultado (0.5%): ${formatearDinero(resultado)}</strong>`;
+    container.style.display = 'block';
+}
+
+function exportarPDFGlobal() {
+    if (comisionesData.length === 0) return alert("No hay datos para exportar.");
+    const doc = new jsPDF({ orientation: "landscape" });
+    doc.text("Informe de Comisiones", 14, 22);
+    const head = [['Vendedor', 'Venta Neta', 'Transporte', 'Comis MP', 'Comis Getnet', 'Crédito (+)', 'Crédito (-)', 'Otros Ajustes', 'Base Ajustada', '%', 'Comisión Final']];
+    const body = comisionesData.map(row => {
+        const ajuste = row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes'];
+        const comisionFinal = ajuste * row['Porcentaje'];
+        return [row.Vendedor, formatearDinero(row['Venta Neta']), formatearDinero(row['Transporte']), formatearDinero(row['Comis MP']), formatearDinero(row['Comis Getnet']), formatearDinero(row['Credito Mas']), formatearDinero(row['Credito Menos']), formatearDinero(row['Otros Ajustes']), formatearDinero(ajuste), `${(row.Porcentaje * 100).toFixed(1)}%`, formatearDinero(comisionFinal)];
+    });
+    const totalGeneral = body.reduce((sum, row) => sum + leerNumeroChileno(row[row.length - 1]), 0);
+    body.push([{ content: 'TOTAL A PAGAR', colSpan: 10, styles: { halign: 'right', fontStyle: 'bold' } }, { content: formatearDinero(totalGeneral), styles: { fontStyle: 'bold' } }]);
+    doc.autoTable({ head, body, startY: 30, theme: 'grid', styles: { fontSize: 8 } });
+    
+    // Añadir anotaciones al PDF
+    if (anotacionesAjustes.length > 0) {
+        let finalY = doc.lastAutoTable.finalY + 10;
+        doc.setFontSize(12);
+        doc.text("Detalle de Ajustes Manuales", 14, finalY);
+        const anotacionesHead = [['Vendedor', 'Tipo', 'Referencia/Motivo', 'Valor']];
+        const anotacionesBody = anotacionesAjustes.map(a => [a.vendedor, a.tipo === 'Credito Mas' ? 'Crédito (+)' : 'Crédito (-)', a.referencia, formatearDinero(a.valor)]);
+        doc.autoTable({ head: anotacionesHead, body: anotacionesBody, startY: finalY + 4, theme: 'grid', styles: { fontSize: 8 } });
+    }
+
+    doc.save(`informe_comisiones_vista.pdf`);
+}
+
+function exportarPDFIndividual(vendedor) {
+    const vendedorData = comisionesData.find(v => v.Vendedor === vendedor);
+    if (!vendedorData) return;
+    const doc = new jsPDF();
+    doc.setFontSize(18); doc.text(`Informe de Comisión: ${vendedor}`, 14, 22);
+    const generadoPor = document.getElementById('input-generado-por').value;
+    if (generadoPor) { doc.setFontSize(10); doc.text(`Generado por: ${generadoPor}`, 14, 28); }
+    const ajuste = vendedorData['Venta Neta'] - vendedorData['Transporte'] - vendedorData['Comis MP'] - vendedorData['Comis Getnet'] + vendedorData['Credito Mas'] - vendedorData['Credito Menos'] + vendedorData['Otros Ajustes'];
+    const comisionFinal = ajuste * vendedorData['Porcentaje'];
+    const resumenBody = [
+        ['Venta Neta', formatearDinero(vendedorData['Venta Neta'])], ['Descuento Transporte', formatearDinero(vendedorData['Transporte'])],
+        ['Descuento Comis. MP', formatearDinero(vendedorData['Comis MP'])], ['Descuento Comis. Getnet', formatearDinero(vendedorData['Comis Getnet'])],
+        ['Crédito (+)', formatearDinero(vendedorData['Credito Mas'])], ['Crédito (-)', formatearDinero(vendedorData['Credito Menos'])],
+        ['Otros Ajustes (+/-)', formatearDinero(vendedorData['Otros Ajustes'])],
+        [{content: 'Base Ajustada', styles: {fontStyle: 'bold'}}, {content: formatearDinero(ajuste), styles: {fontStyle: 'bold'}}], 
+        ['Porcentaje', `${(vendedorData['Porcentaje'] * 100).toFixed(1)}%`],
+        [{ content: 'COMISIÓN FINAL', styles: { fontStyle: 'bold', fillColor: '#dff0d8' } }, { content: formatearDinero(comisionFinal), styles: { fontStyle: 'bold', fillColor: '#dff0d8' } }]
+    ];
+    doc.autoTable({ head: [['Concepto', 'Valor']], body: resumenBody, startY: 35, theme: 'striped' });
+    let finalY = doc.lastAutoTable.finalY + 10;
+    
+    // Lógica de detalles de descuentos y anotaciones...
+    const skus = { transporte: ["FC12410", "FC12421", "FC12422"], mp: ["FC12450"], getnet: ["FC12451"] };
+    // ...código para detalles de descuentos...
+
+    doc.save(`informe_comision_${vendedor.replace(/\s/g, '_')}.pdf`);
+}
+
+function exportarExcel() {
+    if (comisionesData.length === 0) return alert("No hay datos para exportar.");
+    // ... (resto del código de exportarExcel no cambia)
+    const dataParaExportar = comisionesData.map(row => {
+        const ajuste = row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes'];
+        const comisionFinal = ajuste * row['Porcentaje'];
+        return { 'Vendedor': row.Vendedor, 'Venta Neta': row['Venta Neta'], 'Descuento Transporte': row['Transporte'], 'Descuento Comis. MP': row['Comis MP'], 'Descuento Comis. Getnet': row['Comis Getnet'], 'Credito (+)': row['Credito Mas'], 'Credito (-)': row['Credito Menos'], 'Otros Ajustes': row['Otros Ajustes'], 'Base Ajustada': ajuste, 'Porcentaje': row.Porcentaje, 'Comision Final': comisionFinal };
+    });
+    const ws_comisiones = XLSX.utils.json_to_sheet(dataParaExportar);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws_comisiones, "Comisiones");
+
+    if (anotacionesAjustes.length > 0) {
+        const dataAnotaciones = anotacionesAjustes.map(a => ({
+            'Vendedor': a.vendedor, 'Tipo': a.tipo === 'Credito Mas' ? 'Crédito (+)' : 'Crédito (-)', 'Referencia/Motivo': a.referencia, 'Valor': a.valor
+        }));
+        const ws_anotaciones = XLSX.utils.json_to_sheet(dataAnotaciones);
+        XLSX.utils.book_append_sheet(wb, ws_anotaciones, "Detalle de Ajustes");
+    }
+
+    XLSX.writeFile(wb, "informe_comisiones_vista.xlsx");
+}
+
+// --- Funciones de Utilidad / Helpers ---
+const formatearDinero = (n) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(n);
+const formatDate = (date) => date.toLocaleDateString('es-CL', { timeZone: 'UTC' });
+const parseFechaFlexible = (fechaStr) => {
+    if (!fechaStr || typeof fechaStr !== 'string') return null;
+    let parts = fechaStr.trim().split(/-|\//); if (parts.length !== 3) return null;
+    let [day, month, year] = parts.map(p => parseInt(p, 10));
+    if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+    if (year < 100) year += 2000;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return isNaN(date.getTime()) ? null : date;
+};
+const leerNumeroChileno = (valor) => {
+    if (valor === null || valor === undefined || valor === '') return 0.0;
+    const s = String(valor).trim().replace(/\$/g, '').replace(/\./g, '').replace(/,/g, '.');
+    const num = parseFloat(s);
+    return isNaN(num) ? 0.0 : num;
+};
+function inicializarChoices(selectId, placeholderText, isMultiple = false) {
+    if (choicesInstances[selectId]) { choicesInstances[selectId].destroy(); }
+    const selectElement = document.getElementById(selectId);
+    if (!selectElement) return;
+    choicesInstances[selectId] = new Choices(selectElement, { removeItemButton: isMultiple, placeholder: true, placeholderValue: placeholderText, searchPlaceholderValue: 'Escribe para buscar...', allowHTML: false });
+}
+function poblarSelectSimple(id, data, clear = false) {
+    const uniqueData = [...new Set(data)].filter(Boolean).sort();
+    const select = choicesInstances[id]; if (!select) return;
+    select.clearStore();
+    select.setChoices(uniqueData.map(v => ({ value: v, label: v })), 'value', 'label', false);
+    if (clear) select.removeActiveItems();
+}
+
+</script>
+
+</body>
+</html>
