@@ -103,13 +103,35 @@
 </div>
 
 <script>
+// ============================================================
+// AROMAKER — Calculadora de Comisiones (HTML) — SYNC v1.1
+// SYNC v1.1 (30-07-2026): se sincronizan las reglas de cálculo con el script
+// Scriptable "calculodecomisio.js" (fuente de la verdad del negocio), SIN
+// tocar la fuente de datos: esta calculadora sigue funcionando 100% desde
+// el CSV cargado a mano, no consulta la API de Bsale ni nada de eso.
+// Cambios:
+//  1) SKUs de transporte: se agregan "FC12420" (Transporte 99 Minutos) y
+//     "FC12423" (Transporte Relámpago), que faltaban acá y sí están en
+//     SKUS_TRANSPORTE del script. Sin ellos, esas líneas no se descontaban
+//     de la venta neta antes de calcular la comisión.
+//  2) Tabla de porcentajes: igual a PORCENTAJES/PORCENTAJE_DEFAULT del
+//     script (Andrea Fuentes y Leonardo Castro 4.9%, resto 3.5% default).
+//     ⚠️ Esto sube a Leslie Ríos de 3.0% a 3.5% (tarifa especial que este
+//     HTML tenía y el script de Scriptable no). Avisar si hay que agregarla
+//     también allá para no perder esa regla.
+// ============================================================
 // --- Variables Globales y Configuración ---
 let rawData = [], filteredData = [], comisionesData = [], anotacionesAjustes = []; // NUEVO: anotacionesAjustes
 let choicesInstances = {}, datePicker, editablePorcentajes = {};
 let minDateFromCSV, maxDateFromCSV;
 const { jsPDF } = window.jspdf;
-const PORCENTAJES_BASE = { 'ANDREA FUENTES': 0.049, 'LEONARDO CASTRO': 0.049, 'FRANCISCA CONTRERAS': 0.035, 'YEIMY REALPE': 0.035, 'JOSELYN GÓMEZ': 0.035, 'LESLIE RIOS': 0.03 };
-const PORCENTAJE_POR_DEFECTO = 0.03;
+// SYNC v1.1 (30-07-2026): tabla alineada 1:1 con PORCENTAJES / PORCENTAJE_DEFAULT
+// de calculodecomisio.js. OJO: esto quita las entradas explícitas que tenía este
+// HTML para FRANCISCA CONTRERAS (3.5%, sin cambio real) y LESLIE RIOS (bajaba
+// de 3.0% a 3.5% al no estar en la tabla del script Scriptable). Si Leslie Ríos
+// realmente debe ir a 3.0%, avísame para agregarla también en calculodecomisio.js.
+const PORCENTAJES_BASE = { 'ANDREA FUENTES': 0.049, 'LEONARDO CASTRO': 0.049 };
+const PORCENTAJE_POR_DEFECTO = 0.035;
 
 // --- Event Listeners Principales ---
 document.getElementById('fileInput').addEventListener('change', handleFile);
@@ -287,7 +309,11 @@ function generarReporteGlobal() {
 
 function _calcularComisionesBase() {
     if (filteredData.length === 0) { alert("No hay datos que cumplan con los filtros seleccionados."); return []; }
-    const skus = { transporte: ["FC12410", "FC12421", "FC12422"], mp: ["FC12450"], getnet: ["FC12451"] };
+    // SYNC v1.1: se agregan FC12420 (Transporte 99 Minutos) y FC12423 (Transporte
+    // Relámpago), que faltaban aquí y sí están en SKUS_TRANSPORTE de calculodecomisio.js.
+    // Sin ellos esas líneas NO se descontaban de la venta neta antes de calcular
+    // la comisión, dejando la base inflada para quien vendiera esos transportes.
+    const skus = { transporte: ["FC12410", "FC12420", "FC12421", "FC12422", "FC12423"], mp: ["FC12450"], getnet: ["FC12451"] };
     let dataPorVendedor = {};
     const vendedoresEnFiltro = [...new Set(filteredData.map(r => r.vendedor))];
     vendedoresEnFiltro.forEach(vendedor => {
@@ -626,7 +652,7 @@ function exportarPDFIndividual(vendedor) {
     let finalY = doc.lastAutoTable.finalY + 10;
     
     // Lógica de detalles de descuentos y anotaciones...
-    const skus = { transporte: ["FC12410", "FC12421", "FC12422"], mp: ["FC12450"], getnet: ["FC12451"] };
+    const skus = { transporte: ["FC12410", "FC12420", "FC12421", "FC12422", "FC12423"], mp: ["FC12450"], getnet: ["FC12451"] };
     // ...código para detalles de descuentos...
 
     doc.save(`informe_comision_${vendedor.replace(/\s/g, '_')}.pdf`);
