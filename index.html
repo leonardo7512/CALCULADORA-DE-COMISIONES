@@ -4,19 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calculadora de Comisiones Avanzada</title>
-    
+
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"/>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/litepicker/dist/css/litepicker.css"/>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>
-
     <style>
         :root { --bs-primary: #4361ee; --bs-success: #4cc9f0; --bs-warning: #f72585;}
         * { font-family: 'Roboto', sans-serif; }
@@ -30,19 +28,17 @@
     </style>
 </head>
 <body>
-
 <div class="main-container">
     <div class="card p-4">
         <h1 class="mb-4 text-center"><i class="fas fa-calculator me-2"></i> Calculadora de Comisiones Avanzada</h1>
-        
+
         <div class="card p-3 mb-4 bg-light border">
              <label for="fileInput" class="form-label fs-5"><strong>Paso 1:</strong> Cargar archivo de ventas (.csv o .xlsx)</label>
              <input type="file" id="fileInput" class="form-control form-control-lg" accept=".csv,.xlsx,.xls">
         </div>
-
         <div id="filter-section" class="card p-3 mb-4" style="display: none;">
              <h5 class="mb-3"><strong>Paso 2:</strong> Filtra tus datos</h5>
-             
+
              <div class="mb-3">
                  <label class="form-label fw-bold">⚡ Selección Rápida de Fechas</label>
                  <div class="d-flex gap-2 flex-wrap">
@@ -55,7 +51,6 @@
                      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarRangoRapido('todoElRango')">🌐 Todos los Datos</button>
                  </div>
              </div>
-
              <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">📅 Rango de Fechas (Manual)</label>
@@ -70,13 +65,11 @@
                 </div>
              </div>
         </div>
-
         <div id="percentage-section" class="card p-3 mb-4" style="display: none;">
             <h5 class="mb-3"><strong>Paso 2.5:</strong> Gestionar Porcentajes de Comisión</h5>
             <p class="text-muted small">Ajusta los porcentajes aquí. Los cambios se usarán para el próximo cálculo.</p>
             <div id="percentage-manager-container" class="row"></div>
         </div>
-
         <div class="card p-3 mb-4">
             <h5 class="mb-3"><strong>Paso 3:</strong> Generar Reporte</h5>
             <div class="row g-3 align-items-end">
@@ -92,19 +85,43 @@
                 </div>
             </div>
         </div>
-
         <hr class="my-4">
-
         <h2 class="mb-3"><i class="fas fa-table me-2"></i> Resultados</h2>
         <div id="comision-report-container">
              <div class="alert alert-info">Carga un archivo para empezar.</div>
         </div>
     </div>
 </div>
-
 <script>
 // ============================================================
-// AROMAKER — Calculadora de Comisiones (HTML) — SYNC v1.2
+// AROMAKER — Calculadora de Comisiones (HTML) — SYNC v1.3
+// SYNC v1.3 (02-09-2026): se agrega el desglose de Transporte / Comis. MP /
+// Comis. Getnet por documento (SKU, N° documento, fecha, monto), que hasta
+// ahora esta calculadora nunca guardaba — sumaba directo al total del
+// vendedor y botaba la línea de origen, a diferencia de calculodecomisio.js
+// (arrays detalleTransporte/detalleMP/detalleGetnet). Cambios:
+//  1) _calcularComisionesBase() ahora guarda cada línea de descuento, no solo
+//     la suma. En la tabla de resultados aparece un botón (flecha) junto a
+//     cada vendedor para desplegar ese desglose debajo de su fila.
+//  2) exportarExcel() agrega una hoja "Detalle SKU" con esas líneas (misma
+//     idea que la sección "DETALLE DE DESCUENTOS POR SKU" del Excel/CSV que
+//     genera calculodecomisio.js), para que el archivo exportado quede
+//     completo.
+//  3) exportarPDFIndividual() tenía una sección sin terminar (el comentario
+//     "...código para detalles de descuentos..." no hacía nada) — ahora sí
+//     imprime ese desglose en el PDF de cada vendedor.
+//  4) handleImportExcelState() ("Importar desde Excel") se rehace en dos
+//     modos. Si ya hay un cálculo fresco en pantalla (cargaste el archivo de
+//     ventas real en el Paso 1 y calculaste en el Paso 3), el archivo que
+//     importes se FUSIONA: se toman de él solo los ajustes manuales (Crédito
+//     +/-, Otros Ajustes) y se aplican sobre el cálculo recién hecho, que es
+//     el que trae el desglose fresco — así un reporte ya exportado (como el
+//     que traía únicamente totales, sin detalle) puede reutilizarse para
+//     recuperar los ajustes sin perder el desglose nuevo. Si no hay cálculo
+//     fresco, se mantiene el reemplazo total de antes, ahora leyendo también
+//     "Detalle de Ajustes" (antes se ignoraba por completo al importar: los
+//     créditos anotados no se recuperaban) y "Detalle SKU" si el archivo la
+//     trae.
 // SYNC v1.1 (30-07-2026): se sincronizan las reglas de cálculo con el script
 // Scriptable "calculodecomisio.js" (fuente de la verdad del negocio), SIN
 // tocar la fuente de datos: esta calculadora sigue funcionando 100% desde
@@ -157,12 +174,10 @@ const { jsPDF } = window.jspdf;
 // realmente debe ir a 3.0%, avísame para agregarla también en calculodecomisio.js.
 const PORCENTAJES_BASE = { 'ANDREA FUENTES': 0.049, 'LEONARDO CASTRO': 0.049 };
 const PORCENTAJE_POR_DEFECTO = 0.035;
-
 // --- Event Listeners Principales ---
 document.getElementById('fileInput').addEventListener('change', handleFile);
 document.getElementById('btn-calcular-comisiones').addEventListener('click', () => generarReporteSelectivo());
 document.getElementById('btn-calcular-global').addEventListener('click', () => generarReporteGlobal());
-
 // --- Lógica de Lectura y Procesamiento de Archivo ---
 function handleFile(event) {
     const file = event.target.files[0];
@@ -170,7 +185,6 @@ function handleFile(event) {
     const nombreArchivo = (file.name || '').toLowerCase();
     const esExcel = nombreArchivo.endsWith('.xlsx') || nombreArchivo.endsWith('.xls');
     const reader = new FileReader();
-
     if (esExcel) {
         reader.onload = (e) => {
             procesarXLSX(e.target.result);
@@ -185,17 +199,15 @@ function handleFile(event) {
         reader.readAsText(file, 'ISO-8851-1');
     }
 }
-
 // Detecta "Nota de Crédito" sin importar tildes/mayúsculas. Bsale entrega el
 // tipo de documento como "NOTA DE CRÉDITO ELECTRÓNICA" (con tilde); la
 // comparación anterior ('nota de credito', sin tilde) nunca calzaba.
 function esTipoDocumentoNotaCredito(valor) {
     const sinTildes = (valor || '').toString()
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
         .toLowerCase();
     return sinTildes.includes('nota de credito');
 }
-
 // Lee un valor de celda que debería ser numérico: si ya es number lo usa
 // directo (caso normal de Excel), si viene como texto lo limpia como
 // número chileno (caso CSV o celdas de Excel formateadas como texto).
@@ -203,7 +215,6 @@ function numeroDesdeCelda(valor) {
     if (typeof valor === 'number') return valor;
     return leerNumeroChileno(valor);
 }
-
 // Agrupa vendedores por MAYÚSCULA+trim (misma idea que "claveV" en
 // calculodecomisio.js) para que un mismo vendedor no quede dividido en dos
 // filas por escribirse distinto (p. ej. "Joselyn Gómez" vs "JOSELYN GÓMEZ").
@@ -218,26 +229,19 @@ function normalizarVendedores(registros) {
     });
     return registros;
 }
-
 // Pasos finales comunes tras cargar rawData, sin importar si vino de CSV o
 // de Excel: valida que haya datos, avisa, muestra filtros y habilita todo.
 function finalizarCargaDeDatos(origen) {
     if (rawData.length === 0) throw new Error("No se procesaron filas. Verifique formato de fechas y números.");
-
     alert(`✅ Archivo (${origen}) cargado. Se procesaron ${rawData.length} registros.`);
-
     document.getElementById('filter-section').style.display = 'block';
-
     renderPercentageManager();
     poblarFiltrosIniciales();
-
     document.getElementById('percentage-section').style.display = 'block';
     document.getElementById('btn-calcular-comisiones').disabled = false;
     document.getElementById('btn-calcular-global').disabled = false;
-
     aplicarYActualizarFiltros();
 }
-
 function procesarCSV(csvText) {
     try {
         const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
@@ -247,7 +251,7 @@ function procesarCSV(csvText) {
         const requiredHeaders = ['Fecha de Emisión', 'Venta Total Bruta', 'Vendedor', 'SKU'];
         const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
         if (missingHeaders.length > 0) throw new Error(`Faltan columnas: ${missingHeaders.join(', ')}.`);
-        
+
         rawData = lines.slice(1).map(line => {
             const values = line.split(delimiter);
             const row = {};
@@ -264,16 +268,12 @@ function procesarCSV(csvText) {
                 ventaNeta: (ventaBruta / 1.19) * factor,
             };
         }).filter(row => row.fecha instanceof Date);
-
         normalizarVendedores(rawData);
-
         finalizarCargaDeDatos('CSV');
-
-    } catch (error) { 
-        alert(error.message); 
+    } catch (error) {
+        alert(error.message);
     }
 }
-
 function procesarXLSX(arrayBuffer) {
     try {
         const data = new Uint8Array(arrayBuffer);
@@ -283,12 +283,10 @@ function procesarXLSX(arrayBuffer) {
         // defval:'' evita filas con propiedades faltantes cuando hay celdas vacías
         const filas = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
         if (filas.length === 0) throw new Error("El archivo Excel está vacío.");
-
         const encabezados = Object.keys(filas[0]);
         const requeridos = ['Fecha de Emisión', 'Vendedor', 'SKU'];
         const faltantes = requeridos.filter(h => !encabezados.includes(h));
         if (faltantes.length > 0) throw new Error(`Faltan columnas en el Excel: ${faltantes.join(', ')}.`);
-
         // El "Detalle de ventas" de Bsale trae "Venta Total Neta" ya calculada
         // línea por línea (más preciso que Bruta/1.19) y con el signo correcto
         // ya aplicado en devoluciones/Notas de Crédito. Si por algún motivo no
@@ -297,7 +295,6 @@ function procesarXLSX(arrayBuffer) {
         if (!tieneVentaNeta && !encabezados.includes('Venta Total Bruta')) {
             throw new Error("Falta la columna 'Venta Total Neta' o 'Venta Total Bruta' en el Excel.");
         }
-
         rawData = filas.map(fila => {
             const fecha = parseFechaFlexible(String(fila['Fecha de Emisión'] || ''));
             let ventaNeta;
@@ -317,27 +314,22 @@ function procesarXLSX(arrayBuffer) {
                 ventaNeta,
             };
         }).filter(fila => fila.fecha instanceof Date);
-
         normalizarVendedores(rawData);
-
         finalizarCargaDeDatos('Excel');
-
     } catch (error) {
         alert(error.message);
     }
 }
-
 // --- Lógica de Gestión de Porcentajes y Filtros ---
 function renderPercentageManager() {
     const container = document.getElementById('percentage-manager-container');
     container.innerHTML = '';
     const todosLosVendedores = [...new Set(rawData.map(r => r.vendedor))].filter(Boolean).sort();
-    
+
     editablePorcentajes = {};
     todosLosVendedores.forEach(vendedor => {
         editablePorcentajes[vendedor] = PORCENTAJES_BASE[vendedor.toUpperCase()] || PORCENTAJE_POR_DEFECTO;
     });
-
     Object.entries(editablePorcentajes).forEach(([vendedor, porcentaje]) => {
         const col = document.createElement('div');
         col.className = 'col-md-4 mb-2';
@@ -350,24 +342,20 @@ function renderPercentageManager() {
         container.appendChild(col);
     });
 }
-
 function updatePercentage(event) {
     const input = event.target;
     const vendedor = input.dataset.vendedor;
     const nuevoPorcentaje = parseFloat(input.value) / 100;
-
     if (!isNaN(nuevoPorcentaje)) {
         editablePorcentajes[vendedor] = nuevoPorcentaje;
         document.getElementById('comision-report-container').innerHTML = `<div class="alert alert-warning">Porcentaje de <strong>${vendedor}</strong> actualizado. Vuelve a calcular las comisiones.</div>`;
     }
 }
-
 function poblarFiltrosIniciales() {
     const fechas = rawData.map(r => r.fecha.getTime());
     minDateFromCSV = new Date(Math.min(...fechas));
     maxDateFromCSV = new Date(Math.max(...fechas));
     const formatDateForInput = (date) => date.toISOString().split('T')[0];
-
     if (datePicker) datePicker.destroy();
     datePicker = new Litepicker({
         element: document.getElementById('dateRangePicker'),
@@ -385,13 +373,11 @@ function poblarFiltrosIniciales() {
     datePicker.setDateRange(minDateFromCSV, maxDateFromCSV);
     document.getElementById('startDate').value = formatDateForInput(minDateFromCSV);
     document.getElementById('endDate').value = formatDateForInput(maxDateFromCSV);
-
     inicializarChoices('vendedorFilter', 'Todos los vendedores', true);
     poblarSelectSimple('vendedorFilter', Object.keys(editablePorcentajes), true);
-    
+
     document.getElementById('vendedorFilter').addEventListener('change', aplicarYActualizarFiltros);
 }
-
 function aplicarRangoRapido(tipo) {
     if (!minDateFromCSV || !maxDateFromCSV) { alert("Primero carga un archivo CSV."); return; }
     const hoy = new Date();
@@ -414,7 +400,6 @@ function aplicarRangoRapido(tipo) {
     document.getElementById('endDate').value = formatDateForInput(finRango);
     aplicarYActualizarFiltros();
 }
-
 function aplicarYActualizarFiltros() {
     if (rawData.length === 0) return;
     const startDate = new Date(document.getElementById('startDate').value + 'T00:00:00Z');
@@ -423,7 +408,6 @@ function aplicarYActualizarFiltros() {
     filteredData = rawData.filter(r => r.fecha >= startDate && r.fecha <= endDate && (selectedVendedores.length === 0 || selectedVendedores.includes(r.vendedor)));
     document.getElementById('comision-report-container').innerHTML = `<div class="alert alert-success">Filtros aplicados. Se encontraron <strong>${filteredData.length}</strong> registros. Ahora puedes generar un reporte.</div>`;
 }
-
 // --- Lógica de Cálculo y Generación de Reportes ---
 function generarReporteSelectivo() {
     const selectedVendedores = choicesInstances['vendedorFilter']?.getValue(true) || [];
@@ -432,12 +416,27 @@ function generarReporteSelectivo() {
     const dataParaMostrar = dataCalculada.filter(row => selectedVendedores.includes(row.Vendedor));
     mostrarInformeComisiones(dataParaMostrar, "Reporte para Vendedores Seleccionados");
 }
-
 function generarReporteGlobal() {
     const dataCalculada = _calcularComisionesBase();
     mostrarInformeComisiones(dataCalculada, "Reporte Global (Todos los Vendedores en Rango de Fechas)");
 }
-
+// SYNC v1.3 (02-09-2026): esta calculadora sumaba los descuentos de Transporte /
+// Comis. MP / Comis. Getnet directo al total del vendedor y BOTABA la línea de
+// origen (SKU, documento, fecha, monto). Por eso nunca se podía mostrar ni
+// exportar el desglose línea por línea que sí trae calculodecomisio.js (arrays
+// detalleTransporte/detalleMP/detalleGetnet, sección "DETALLE DE DESCUENTOS POR
+// SKU" del Excel/CSV). Ahora, además de sumar el total, se guarda cada línea que
+// generó ese descuento — así el reporte web puede desplegar el mismo desglose
+// que ves en Scriptable, y el Excel exportado puede llevar la hoja de detalle.
+const NOMBRE_SKU = {
+    "FC12410": "Transporte",
+    "FC12420": "Transporte 99 Minutos",
+    "FC12421": "Transporte Tutto Pets",
+    "FC12422": "Transporte Fucas",
+    "FC12423": "Transporte Relámpago",
+    "FC12450": "Comisión Mercado Pago",
+    "FC12451": "Comisión Getnet",
+};
 function _calcularComisionesBase() {
     if (filteredData.length === 0) { alert("No hay datos que cumplan con los filtros seleccionados."); return []; }
     // SYNC v1.1: se agregan FC12420 (Transporte 99 Minutos) y FC12423 (Transporte
@@ -448,30 +447,48 @@ function _calcularComisionesBase() {
     let dataPorVendedor = {};
     const vendedoresEnFiltro = [...new Set(filteredData.map(r => r.vendedor))];
     vendedoresEnFiltro.forEach(vendedor => {
-        dataPorVendedor[vendedor] = { 'Venta Neta': 0, 'Transporte': 0, 'Comis MP': 0, 'Comis Getnet': 0, 'Credito Mas': 0, 'Credito Menos': 0, 'Otros Ajustes': 0, 'Porcentaje': editablePorcentajes[vendedor] || PORCENTAJE_POR_DEFECTO };
+        dataPorVendedor[vendedor] = {
+            'Venta Neta': 0, 'Transporte': 0, 'Comis MP': 0, 'Comis Getnet': 0,
+            'Credito Mas': 0, 'Credito Menos': 0, 'Otros Ajustes': 0,
+            'Porcentaje': editablePorcentajes[vendedor] || PORCENTAJE_POR_DEFECTO,
+            // SYNC v1.3: detalle línea por línea, igual que detalleTransporte/detalleMP/
+            // detalleGetnet en calculodecomisio.js.
+            detalleTransporte: [], detalleMP: [], detalleGetnet: [],
+        };
     });
     filteredData.forEach(row => {
         const vendedor = row.vendedor;
         dataPorVendedor[vendedor]['Venta Neta'] += row.ventaNeta;
-        if (skus.transporte.includes(row.sku)) dataPorVendedor[vendedor]['Transporte'] += row.ventaNeta;
-        else if (skus.mp.includes(row.sku)) dataPorVendedor[vendedor]['Comis MP'] += row.ventaNeta;
-        else if (skus.getnet.includes(row.sku)) dataPorVendedor[vendedor]['Comis Getnet'] += row.ventaNeta;
+        const linea = { sku: row.sku, nombre: NOMBRE_SKU[row.sku] || row.sku, doc: row.documento, fecha: row.fecha, monto: row.ventaNeta, producto: row.producto };
+        if (skus.transporte.includes(row.sku)) {
+            dataPorVendedor[vendedor]['Transporte'] += row.ventaNeta;
+            dataPorVendedor[vendedor].detalleTransporte.push(linea);
+        } else if (skus.mp.includes(row.sku)) {
+            dataPorVendedor[vendedor]['Comis MP'] += row.ventaNeta;
+            dataPorVendedor[vendedor].detalleMP.push(linea);
+        } else if (skus.getnet.includes(row.sku)) {
+            dataPorVendedor[vendedor]['Comis Getnet'] += row.ventaNeta;
+            dataPorVendedor[vendedor].detalleGetnet.push(linea);
+        }
     });
     return Object.entries(dataPorVendedor).map(([vendedor, data]) => ({ Vendedor: vendedor, ...data }));
 }
-
 // --- Lógica de Visualización y Edición ---
 function mostrarInformeComisiones(data, titulo) {
     comisionesData = data;
     anotacionesAjustes = []; // Limpiar anotaciones al generar un nuevo reporte
     const container = document.getElementById('comision-report-container');
     if(data.length === 0){ container.innerHTML = `<div class="alert alert-warning">No hay datos para mostrar con los criterios seleccionados.</div>`; return; }
-    
+
     const rowsHtml = data.map((row, index) => {
         const ajuste = row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes'];
         const comisionFinal = ajuste * row['Porcentaje'];
-        return `<tr data-vendedor="${row.Vendedor}">
-            <td><button class="btn btn-sm btn-danger me-2" onclick="exportarPDFIndividual('${row.Vendedor.replace(/'/g, "\\'")}')"><i class="fas fa-file-pdf"></i></button>${row.Vendedor}</td>
+        const filaPrincipal = `<tr data-vendedor="${row.Vendedor}">
+            <td>
+                <button class="btn btn-sm btn-danger me-1" onclick="exportarPDFIndividual('${row.Vendedor.replace(/'/g, "\\'")}')" title="Exportar PDF individual"><i class="fas fa-file-pdf"></i></button>
+                <button class="btn btn-sm btn-outline-secondary me-2" onclick="toggleDetalleFila(this)" title="Ver desglose de transporte y comisiones"><i class="fas fa-chevron-down"></i></button>
+                ${row.Vendedor}
+            </td>
             <td>${formatearDinero(row['Venta Neta'])}</td>
             <td>${formatearDinero(row['Transporte'])}</td>
             <td>${formatearDinero(row['Comis MP'])}</td>
@@ -483,10 +500,10 @@ function mostrarInformeComisiones(data, titulo) {
             <td>${(row.Porcentaje * 100).toFixed(1)}%</td>
             <td class="fw-bold table-success" data-field="Comision Final">${formatearDinero(comisionFinal)}</td>
         </tr>`;
+        return filaPrincipal + construirFilaDetalle(row);
     }).join('');
-
     const totalGeneralComision = data.reduce((total, row) => total + (row['Venta Neta'] - row['Transporte'] - row['Comis MP'] - row['Comis Getnet'] + row['Credito Mas'] - row['Credito Menos'] + row['Otros Ajustes']) * row['Porcentaje'], 0);
-    
+
     container.innerHTML = `
     <div class="table-responsive">
         <h3 class="mt-4">${titulo}</h3>
@@ -501,7 +518,7 @@ function mostrarInformeComisiones(data, titulo) {
             </tfoot>
         </table>
     </div>
-    
+
     <div class="card p-3 my-4">
         <h4 class="mb-3">Herramientas de Informe</h4>
         <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -510,9 +527,8 @@ function mostrarInformeComisiones(data, titulo) {
             <label for="importExcelInput" class="btn btn-secondary mb-0"><i class="fas fa-file-upload"></i> Importar desde Excel</label>
             <input type="file" id="importExcelInput" accept=".xlsx, .xls" style="display: none;">
         </div>
-        <small class="text-muted mt-2">Usa "Importar Vista" para cargar un reporte de Excel previamente guardado y restaurar los ajustes.</small>
+        <small class="text-muted mt-2 d-block">Si ya calculaste comisiones frescas desde el Paso 1 (este es el caso normal), "Importar desde Excel" <strong>fusiona</strong> los ajustes manuales (Crédito +/- y Otros Ajustes) del reporte que importes con el cálculo actual, vendedor por vendedor, sin perder el desglose de transporte/comisiones recién calculado. Si no hay ningún cálculo fresco en pantalla, reemplaza toda la vista con lo que traiga el archivo (comportamiento anterior).</small>
     </div>
-
     <div class="card p-3 my-4">
         <h4 class="mb-3">Anotaciones de Ajustes Manuales</h4>
         <div class="row g-3 align-items-end p-2 border rounded bg-light">
@@ -550,38 +566,76 @@ function mostrarInformeComisiones(data, titulo) {
         </div>
         <div id="resultado-005-container" class="alert alert-warning mt-3" style="display:none;"></div>
     </div>`;
-    
+
     document.getElementById('importExcelInput').addEventListener('change', handleImportExcelState);
-    
+
     // Poblar y activar listeners para las nuevas secciones
     const vendedoresOptions = data.map(r => `<option value="${r.Vendedor}">${r.Vendedor}</option>`).join('');
     document.getElementById('ajuste-vendedor').innerHTML = vendedoresOptions;
     document.getElementById('btn-agregar-ajuste').addEventListener('click', agregarAjuste);
-
     inicializarChoices('vendedor-selector-005', 'Seleccionar Vendedores...', true);
     poblarSelectSimple('vendedor-selector-005', data.map(r => r.Vendedor));
     renderizarAnotaciones(); // Renderizar por si hay datos previos (aunque se limpian)
 }
-
 function recalcularFila(event, field) {
     const cell = event.target;
     const value = parseFloat(cell.textContent) || 0;
     const vendedor = cell.closest('tr').dataset.vendedor;
-    
+
     const rowIndex = comisionesData.findIndex(r => r.Vendedor === vendedor);
     if (rowIndex === -1) return;
-
     comisionesData[rowIndex][field] = value;
     refrescarTablaYTotal();
 }
-
+// SYNC v1.3: construye la fila oculta con el desglose de Transporte / Comis. MP /
+// Comis. Getnet de un vendedor, línea por línea (SKU, documento, fecha, monto),
+// igual al desglose que muestra calculodecomisio.js al tocar un SKU en la UITable
+// de Scriptable. Acepta tanto fecha como objeto Date (cálculo fresco desde Paso 1)
+// como fecha ya en texto (líneas recuperadas de una hoja "Detalle SKU" importada).
+function construirFilaDetalle(row) {
+    const secciones = [
+        { titulo: 'Transporte', items: row.detalleTransporte || [] },
+        { titulo: 'Comisión Mercado Pago', items: row.detalleMP || [] },
+        { titulo: 'Comisión Getnet', items: row.detalleGetnet || [] },
+    ];
+    const hayDetalle = secciones.some(s => s.items.length > 0);
+    if (!hayDetalle) {
+        return `<tr class="fila-detalle" data-vendedor-fila="${row.Vendedor}" style="display:none;"><td colspan="11" class="bg-light"><em class="text-muted small">Sin líneas de descuento de transporte, Mercado Pago o Getnet para este vendedor en el rango filtrado.</em></td></tr>`;
+    }
+    const contenido = secciones.filter(s => s.items.length > 0).map(s => {
+        const filas = s.items.map(d => {
+            const fechaTexto = (d.fecha instanceof Date) ? formatDate(d.fecha) : (d.fecha || '—');
+            return `<tr><td>${d.sku ? d.sku + ' — ' : ''}${d.nombre || ''}</td><td>${d.doc || '—'}</td><td>${fechaTexto}</td><td class="text-end">${formatearDinero(-Math.abs(d.monto))}</td></tr>`;
+        }).join('');
+        const totalSeccion = s.items.reduce((sum, d) => sum + d.monto, 0);
+        return `<h6 class="mt-2 mb-1">${s.titulo} <span class="text-muted small">(${s.items.length} doc. · ${formatearDinero(-Math.abs(totalSeccion))})</span></h6>
+        <table class="table table-sm table-bordered mb-3">
+            <thead class="table-light"><tr><th>SKU / Glosa</th><th>Documento</th><th>Fecha</th><th class="text-end">Monto</th></tr></thead>
+            <tbody>${filas}</tbody>
+        </table>`;
+    }).join('');
+    return `<tr class="fila-detalle" data-vendedor-fila="${row.Vendedor}" style="display:none;"><td colspan="11" class="p-3" style="background-color:#fafbfc;">${contenido}</td></tr>`;
+}
+// Muestra/oculta la fila de detalle inmediatamente debajo de la fila del vendedor.
+function toggleDetalleFila(btn) {
+    const filaPrincipal = btn.closest('tr');
+    const filaDetalle = filaPrincipal.nextElementSibling;
+    if (!filaDetalle || !filaDetalle.classList.contains('fila-detalle')) return;
+    const icono = btn.querySelector('i');
+    if (filaDetalle.style.display === 'none') {
+        filaDetalle.style.display = '';
+        if (icono) { icono.classList.remove('fa-chevron-down'); icono.classList.add('fa-chevron-up'); }
+    } else {
+        filaDetalle.style.display = 'none';
+        if (icono) { icono.classList.remove('fa-chevron-up'); icono.classList.add('fa-chevron-down'); }
+    }
+}
 // --- Lógica de Anotaciones ---
 function agregarAjuste() {
     const vendedor = document.getElementById('ajuste-vendedor').value;
     const tipo = document.getElementById('ajuste-tipo').value;
     const referencia = document.getElementById('ajuste-referencia').value.trim();
     const valor = parseFloat(document.getElementById('ajuste-valor').value) || 0;
-
     if (!vendedor || valor === 0) {
         alert("Por favor, selecciona un vendedor e ingresa un valor mayor a cero.");
         return;
@@ -590,55 +644,46 @@ function agregarAjuste() {
         alert("Por favor, ingresa una referencia o motivo para el ajuste.");
         return;
     }
-
     // 1. Guardar la anotación
     anotacionesAjustes.push({ vendedor, tipo, referencia, valor });
-
     // 2. Actualizar el dato maestro (comisionesData)
     const dataIndex = comisionesData.findIndex(r => r.Vendedor === vendedor);
     if (dataIndex !== -1) {
         comisionesData[dataIndex][tipo] += valor;
     }
-
     // 3. Refrescar la UI
     refrescarTablaYTotal();
     renderizarAnotaciones();
-
     // 4. Limpiar formulario
     document.getElementById('ajuste-referencia').value = '';
     document.getElementById('ajuste-valor').value = '';
 }
-
 function eliminarAjuste(index) {
     const ajusteEliminado = anotacionesAjustes[index];
     if (!ajusteEliminado) return;
-
     // 1. Revertir el cambio en el dato maestro (comisionesData)
     const dataIndex = comisionesData.findIndex(r => r.Vendedor === ajusteEliminado.vendedor);
     if (dataIndex !== -1) {
         comisionesData[dataIndex][ajusteEliminado.tipo] -= ajusteEliminado.valor;
     }
-    
+
     // 2. Eliminar la anotación del array
     anotacionesAjustes.splice(index, 1);
-
     // 3. Refrescar la UI
     refrescarTablaYTotal();
     renderizarAnotaciones();
 }
-
 function renderizarAnotaciones() {
     const container = document.getElementById('lista-anotaciones-container');
     if (anotacionesAjustes.length === 0) {
         container.innerHTML = `<p class="text-center text-muted mt-3">No hay anotaciones para este reporte.</p>`;
         return;
     }
-
     const rows = anotacionesAjustes.map((item, index) => {
         const esCreditoPositivo = item.tipo === 'Credito Mas';
         const badgeClass = esCreditoPositivo ? 'bg-success' : 'bg-danger';
         const tipoTexto = esCreditoPositivo ? 'Crédito (+)' : 'Crédito (-)';
-        
+
         return `<tr>
             <td>${item.vendedor}</td>
             <td><span class="badge ${badgeClass}">${tipoTexto}</span></td>
@@ -647,7 +692,6 @@ function renderizarAnotaciones() {
             <td><button class="btn btn-sm btn-outline-danger" onclick="eliminarAjuste(${index})"><i class="fas fa-trash-alt"></i></button></td>
         </tr>`;
     }).join('');
-
     container.innerHTML = `
         <h5 class="mt-4">Detalle de Ajustes</h5>
         <div class="table-responsive">
@@ -659,34 +703,119 @@ function renderizarAnotaciones() {
             </table>
         </div>`;
 }
-
 // NUEVA FUNCIÓN OPTIMIZADA para refrescar la tabla sin redibujar todo
 function refrescarTablaYTotal() {
     let totalGeneralComision = 0;
-    
-    document.querySelectorAll('#comisiones-tbody tr').forEach(tr => {
+
+    // SYNC v1.3: se filtra a "tr[data-vendedor]" porque ahora cada vendedor tiene
+    // además una fila de detalle (".fila-detalle") sin ese atributo, que no debe
+    // tratarse como fila de totales.
+    document.querySelectorAll('#comisiones-tbody tr[data-vendedor]').forEach(tr => {
         const vendedorNombre = tr.dataset.vendedor;
         const rowData = comisionesData.find(r => r.Vendedor === vendedorNombre);
         if (!rowData) return;
-
         // Actualizar celdas editables en la tabla
         tr.querySelector('[data-field="Credito Mas"]').textContent = rowData['Credito Mas'];
         tr.querySelector('[data-field="Credito Menos"]').textContent = rowData['Credito Menos'];
         tr.querySelector('[data-field="Otros Ajustes"]').textContent = rowData['Otros Ajustes'];
-        
+
         const ajuste = rowData['Venta Neta'] - rowData['Transporte'] - rowData['Comis MP'] - rowData['Comis Getnet'] + rowData['Credito Mas'] - rowData['Credito Menos'] + rowData['Otros Ajustes'];
         const comisionFinal = ajuste * rowData['Porcentaje'];
         totalGeneralComision += comisionFinal;
-        
+
         tr.querySelector('[data-field="Ajuste"]').textContent = formatearDinero(ajuste);
         tr.querySelector('[data-field="Comision Final"]').textContent = formatearDinero(comisionFinal);
     });
-
     document.getElementById('total-general-comision').textContent = formatearDinero(totalGeneralComision);
 }
-
-
 // --- Lógica de Exportación y Utilidades ---
+// SYNC v1.3: normaliza un nombre de vendedor para poder comparar/cruzar entre el
+// cálculo fresco (Paso 1+3) y un Excel importado, igual que "claveV" en
+// calculodecomisio.js (mayúscula + espacios colapsados + trim).
+function normalizarNombreVendedor(nombre) {
+    return (nombre || '').toString().trim().replace(/\s+/g, ' ').toUpperCase();
+}
+// Reconstruye anotacionesAjustes (Crédito +/-) desde la hoja "Detalle de Ajustes"
+// de un Excel exportado por esta misma calculadora. Solo conserva anotaciones de
+// vendedores que existen en "dataReferencia" (el cálculo que va a quedar en
+// pantalla) — una anotación de un vendedor que no aparece en este período no
+// tendría dónde aplicarse.
+function reconstruirAnotacionesDesdeHoja(jsonAjustes, dataReferencia) {
+    const nombresValidos = {};
+    dataReferencia.forEach(r => { nombresValidos[normalizarNombreVendedor(r.Vendedor)] = r.Vendedor; });
+    const resultado = [];
+    (jsonAjustes || []).forEach(a => {
+        const clave = normalizarNombreVendedor(a['Vendedor']);
+        if (!nombresValidos[clave]) return;
+        const tipoTexto = (a['Tipo'] || '').toString();
+        const tipo = tipoTexto.includes('+') ? 'Credito Mas' : 'Credito Menos';
+        const valor = parseFloat(a['Valor']) || 0;
+        if (valor === 0) return;
+        resultado.push({ vendedor: nombresValidos[clave], tipo, referencia: a['Referencia/Motivo'] || '', valor });
+    });
+    return resultado;
+}
+// Distribuye las líneas de una hoja "Detalle SKU" (si el Excel importado la trae,
+// por haber sido exportado ya con esta versión) dentro de detalleTransporte/
+// detalleMP/detalleGetnet de cada fila de importedData, para que el desglose por
+// vendedor también sobreviva a un ciclo exportar → importar completo.
+function distribuirDetalleSku(importedData, jsonDetalleSku) {
+    const mapa = {};
+    importedData.forEach(r => { mapa[normalizarNombreVendedor(r.Vendedor)] = r; });
+    (jsonDetalleSku || []).forEach(d => {
+        const fila = mapa[normalizarNombreVendedor(d['Vendedor'])];
+        if (!fila) return;
+        const origen = (d['Origen'] || '').toString();
+        const item = { sku: '', nombre: d['SKU / Glosa'] || '', doc: d['Documento'] || '', fecha: d['Fecha Emisión'] || '', monto: Math.abs(parseFloat(d['Monto Descuento']) || 0) };
+        if (origen === 'Transporte') fila.detalleTransporte.push(item);
+        else if (origen === 'Mercado Pago') fila.detalleMP.push(item);
+        else if (origen === 'Getnet') fila.detalleGetnet.push(item);
+    });
+}
+// SYNC v1.3: fusiona un Excel de comisiones previamente exportado con el cálculo
+// que ya está en pantalla (venido del Paso 1 + Paso 3), en vez de reemplazarlo.
+// Por vendedor, se toman del archivo importado los totales de Crédito (+),
+// Crédito (-) y Otros Ajustes — que ya son la suma de todas las anotaciones de la
+// hoja "Detalle de Ajustes" — y se dejan puestos (no sumados) sobre la fila
+// recién calculada, cuya Venta Neta / Transporte / Comis. MP / Comis. Getnet y
+// desglose por SKU vienen frescos del archivo de ventas real. Así "se genera lo
+// que le falta a este reporte" (el desglose) sin perder lo que el reporte ya
+// tenía (los ajustes manuales).
+function fusionarAjustesDesdeImportacion(jsonComisiones, jsonAjustes) {
+    const mapaImportado = {};
+    jsonComisiones.forEach(row => {
+        const clave = normalizarNombreVendedor(row['Vendedor']);
+        if (!clave) return;
+        mapaImportado[clave] = {
+            creditoMas: parseFloat(row['Credito (+)']) || 0,
+            creditoMenos: parseFloat(row['Credito (-)']) || 0,
+            otrosAjustes: parseFloat(row['Otros Ajustes']) || 0,
+        };
+    });
+    let fusionados = 0;
+    comisionesData.forEach(row => {
+        const clave = normalizarNombreVendedor(row.Vendedor);
+        if (mapaImportado[clave]) {
+            row['Credito Mas'] = mapaImportado[clave].creditoMas;
+            row['Credito Menos'] = mapaImportado[clave].creditoMenos;
+            row['Otros Ajustes'] = mapaImportado[clave].otrosAjustes;
+            fusionados++;
+            delete mapaImportado[clave];
+        }
+    });
+    // Lo que sobra en mapaImportado son vendedores del reporte importado que no
+    // están en el cálculo actual (nombre distinto, o no tuvo ventas en este rango
+    // de fechas / selección de vendedores) — se avisa en vez de perderlo en silencio.
+    const vendedoresSinCalcular = Object.keys(mapaImportado);
+    anotacionesAjustes = reconstruirAnotacionesDesdeHoja(jsonAjustes, comisionesData);
+    refrescarTablaYTotal();
+    renderizarAnotaciones();
+    let mensaje = `✅ Se fusionaron los ajustes de ${fusionados} vendedor(es) con el cálculo actual.`;
+    if (vendedoresSinCalcular.length > 0) {
+        mensaje += `\n\n⚠️ Estos vendedores del reporte importado NO aparecen en el cálculo actual (revisa el nombre exacto o si tuvieron ventas en el rango filtrado), así que sus ajustes no se aplicaron: ${vendedoresSinCalcular.join(', ')}`;
+    }
+    alert(mensaje);
+}
 function handleImportExcelState(event) {
     const file = event.target.files[0]; if (!file) return;
     const reader = new FileReader();
@@ -694,29 +823,54 @@ function handleImportExcelState(event) {
         try {
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
-            const sheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[sheetName];
-            const json = XLSX.utils.sheet_to_json(worksheet);
-            if (json.length === 0) throw new Error("El archivo Excel está vacío.");
+            // SYNC v1.3: se leen las hojas por NOMBRE ("Comisiones", "Detalle de
+            // Ajustes", "Detalle SKU") en vez de asumir que todo está en la primera
+            // hoja del libro — así se puede leer también la hoja de ajustes, que
+            // antes se ignoraba por completo al importar.
+            const hojaComisiones = workbook.Sheets['Comisiones'] || workbook.Sheets[workbook.SheetNames[0]];
+            const jsonComisiones = XLSX.utils.sheet_to_json(hojaComisiones, { defval: '' });
+            if (jsonComisiones.length === 0) throw new Error("El archivo Excel está vacío.");
             const requiredKeys = ['Vendedor', 'Venta Neta', 'Porcentaje', 'Credito (+)', 'Credito (-)'];
-            if (requiredKeys.filter(k => !Object.keys(json[0]).includes(k)).length > 0) throw new Error(`El archivo no es válido.`);
-            const importedData = json.map(row => ({
-                'Vendedor': row['Vendedor'], 'Venta Neta': parseFloat(row['Venta Neta']) || 0,
-                'Transporte': parseFloat(row['Descuento Transporte']) || 0, 'Comis MP': parseFloat(row['Descuento Comis. MP']) || 0,
-                'Comis Getnet': parseFloat(row['Descuento Comis. Getnet']) || 0, 'Credito Mas': parseFloat(row['Credito (+)']) || 0,
-                'Credito Menos': parseFloat(row['Credito (-)']) || 0, 'Otros Ajustes': parseFloat(row['Otros Ajustes']) || 0,
-                'Porcentaje': parseFloat(row['Porcentaje']) || 0,
-            }));
-            mostrarInformeComisiones(importedData, "Reporte Importado desde Excel");
-            document.getElementById('filter-section').style.display = 'none';
-            document.getElementById('percentage-section').style.display = 'none';
-            alert(`✅ Reporte importado con éxito.`);
-        } catch (error) { alert(`Error al importar: ${error.message}`); } 
+            if (requiredKeys.filter(k => !Object.keys(jsonComisiones[0]).includes(k)).length > 0) throw new Error(`El archivo no tiene el formato esperado (faltan columnas de la hoja "Comisiones").`);
+
+            const hojaAjustes = workbook.Sheets['Detalle de Ajustes'];
+            const jsonAjustes = hojaAjustes ? XLSX.utils.sheet_to_json(hojaAjustes, { defval: '' }) : [];
+
+            if (comisionesData.length > 0) {
+                // Modo FUSIÓN: ya hay un cálculo fresco en pantalla (cargaste el Excel de
+                // ventas en el Paso 1 y calculaste en el Paso 3). Solo se traen los
+                // ajustes manuales del archivo importado; el desglose de transporte/
+                // comisiones que se ve en pantalla es el recién calculado, no se toca.
+                fusionarAjustesDesdeImportacion(jsonComisiones, jsonAjustes);
+            } else {
+                // Modo REEMPLAZO TOTAL (comportamiento anterior): no hay ningún cálculo
+                // fresco cargado, así que se reconstruye la vista completa solo con lo
+                // que trae el Excel. Si el archivo fue exportado ya con esta versión y
+                // trae la hoja "Detalle SKU", se recupera también el desglose.
+                const hojaDetalleSku = workbook.Sheets['Detalle SKU'];
+                const jsonDetalleSku = hojaDetalleSku ? XLSX.utils.sheet_to_json(hojaDetalleSku, { defval: '' }) : [];
+                const importedData = jsonComisiones.map(row => ({
+                    'Vendedor': row['Vendedor'], 'Venta Neta': parseFloat(row['Venta Neta']) || 0,
+                    'Transporte': parseFloat(row['Descuento Transporte']) || 0, 'Comis MP': parseFloat(row['Descuento Comis. MP']) || 0,
+                    'Comis Getnet': parseFloat(row['Descuento Comis. Getnet']) || 0, 'Credito Mas': parseFloat(row['Credito (+)']) || 0,
+                    'Credito Menos': parseFloat(row['Credito (-)']) || 0, 'Otros Ajustes': parseFloat(row['Otros Ajustes']) || 0,
+                    'Porcentaje': parseFloat(row['Porcentaje']) || 0,
+                    detalleTransporte: [], detalleMP: [], detalleGetnet: [],
+                }));
+                distribuirDetalleSku(importedData, jsonDetalleSku);
+                mostrarInformeComisiones(importedData, "Reporte Importado desde Excel");
+                anotacionesAjustes = reconstruirAnotacionesDesdeHoja(jsonAjustes, importedData);
+                refrescarTablaYTotal();
+                renderizarAnotaciones();
+                document.getElementById('filter-section').style.display = 'none';
+                document.getElementById('percentage-section').style.display = 'none';
+                alert(`✅ Reporte importado con éxito.`);
+            }
+        } catch (error) { alert(`Error al importar: ${error.message}`); }
         finally { event.target.value = null; }
     };
     reader.readAsArrayBuffer(file);
 }
-
 function calcularAdicional005() {
     const selectedVendedores = choicesInstances['vendedor-selector-005']?.getValue(true) || [];
     const montoAdicional = parseFloat(document.getElementById('input-monto-adicional').value) || 0;
@@ -733,7 +887,6 @@ function calcularAdicional005() {
     container.innerHTML = `Base Cálculo: ${formatearDinero(baseTotal)} | <strong>Resultado (0.5%): ${formatearDinero(resultado)}</strong>`;
     container.style.display = 'block';
 }
-
 function exportarPDFGlobal() {
     if (comisionesData.length === 0) return alert("No hay datos para exportar.");
     const doc = new jsPDF({ orientation: "landscape" });
@@ -747,7 +900,7 @@ function exportarPDFGlobal() {
     const totalGeneral = body.reduce((sum, row) => sum + leerNumeroChileno(row[row.length - 1]), 0);
     body.push([{ content: 'TOTAL A PAGAR', colSpan: 10, styles: { halign: 'right', fontStyle: 'bold' } }, { content: formatearDinero(totalGeneral), styles: { fontStyle: 'bold' } }]);
     doc.autoTable({ head, body, startY: 30, theme: 'grid', styles: { fontSize: 8 } });
-    
+
     // Añadir anotaciones al PDF
     if (anotacionesAjustes.length > 0) {
         let finalY = doc.lastAutoTable.finalY + 10;
@@ -757,10 +910,8 @@ function exportarPDFGlobal() {
         const anotacionesBody = anotacionesAjustes.map(a => [a.vendedor, a.tipo === 'Credito Mas' ? 'Crédito (+)' : 'Crédito (-)', a.referencia, formatearDinero(a.valor)]);
         doc.autoTable({ head: anotacionesHead, body: anotacionesBody, startY: finalY + 4, theme: 'grid', styles: { fontSize: 8 } });
     }
-
     doc.save(`informe_comisiones_vista.pdf`);
 }
-
 function exportarPDFIndividual(vendedor) {
     const vendedorData = comisionesData.find(v => v.Vendedor === vendedor);
     if (!vendedorData) return;
@@ -775,20 +926,39 @@ function exportarPDFIndividual(vendedor) {
         ['Descuento Comis. MP', formatearDinero(vendedorData['Comis MP'])], ['Descuento Comis. Getnet', formatearDinero(vendedorData['Comis Getnet'])],
         ['Crédito (+)', formatearDinero(vendedorData['Credito Mas'])], ['Crédito (-)', formatearDinero(vendedorData['Credito Menos'])],
         ['Otros Ajustes (+/-)', formatearDinero(vendedorData['Otros Ajustes'])],
-        [{content: 'Base Ajustada', styles: {fontStyle: 'bold'}}, {content: formatearDinero(ajuste), styles: {fontStyle: 'bold'}}], 
+        [{content: 'Base Ajustada', styles: {fontStyle: 'bold'}}, {content: formatearDinero(ajuste), styles: {fontStyle: 'bold'}}],
         ['Porcentaje', `${(vendedorData['Porcentaje'] * 100).toFixed(1)}%`],
         [{ content: 'COMISIÓN FINAL', styles: { fontStyle: 'bold', fillColor: '#dff0d8' } }, { content: formatearDinero(comisionFinal), styles: { fontStyle: 'bold', fillColor: '#dff0d8' } }]
     ];
     doc.autoTable({ head: [['Concepto', 'Valor']], body: resumenBody, startY: 35, theme: 'striped' });
     let finalY = doc.lastAutoTable.finalY + 10;
-    
-    // Lógica de detalles de descuentos y anotaciones...
-    const skus = { transporte: ["FC12410", "FC12420", "FC12421", "FC12422", "FC12423"], mp: ["FC12450"], getnet: ["FC12451"] };
-    // ...código para detalles de descuentos...
+
+    // SYNC v1.3: esta sección quedó como esqueleto sin terminar ("...código para
+    // detalles de descuentos...", sin usar la variable "skus" que definía). Ahora
+    // sí imprime, por vendedor, el desglose línea por línea de Transporte /
+    // Comis. MP / Comis. Getnet — igual al detalle que agrega
+    // generarCuerpoIndividual() en calculodecomisio.js al cuerpo del correo.
+    const gruposDetalle = [
+        { titulo: 'Detalle Transporte', items: vendedorData.detalleTransporte || [] },
+        { titulo: 'Detalle Comisión Mercado Pago', items: vendedorData.detalleMP || [] },
+        { titulo: 'Detalle Comisión Getnet', items: vendedorData.detalleGetnet || [] },
+    ];
+    gruposDetalle.forEach(grupo => {
+        if (grupo.items.length === 0) return;
+        if (finalY > 260) { doc.addPage(); finalY = 20; }
+        doc.setFontSize(11);
+        doc.text(grupo.titulo, 14, finalY);
+        const detalleHead = [['SKU / Glosa', 'Documento', 'Fecha', 'Monto']];
+        const detalleBody = grupo.items.map(d => {
+            const fechaTexto = (d.fecha instanceof Date) ? formatDate(d.fecha) : (d.fecha || '—');
+            return [d.nombre || d.sku || '—', d.doc || '—', fechaTexto, formatearDinero(-Math.abs(d.monto))];
+        });
+        doc.autoTable({ head: detalleHead, body: detalleBody, startY: finalY + 4, theme: 'grid', styles: { fontSize: 8 } });
+        finalY = doc.lastAutoTable.finalY + 10;
+    });
 
     doc.save(`informe_comision_${vendedor.replace(/\s/g, '_')}.pdf`);
 }
-
 function exportarExcel() {
     if (comisionesData.length === 0) return alert("No hay datos para exportar.");
     // ... (resto del código de exportarExcel no cambia)
@@ -800,7 +970,6 @@ function exportarExcel() {
     const ws_comisiones = XLSX.utils.json_to_sheet(dataParaExportar);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws_comisiones, "Comisiones");
-
     if (anotacionesAjustes.length > 0) {
         const dataAnotaciones = anotacionesAjustes.map(a => ({
             'Vendedor': a.vendedor, 'Tipo': a.tipo === 'Credito Mas' ? 'Crédito (+)' : 'Crédito (-)', 'Referencia/Motivo': a.referencia, 'Valor': a.valor
@@ -808,10 +977,38 @@ function exportarExcel() {
         const ws_anotaciones = XLSX.utils.json_to_sheet(dataAnotaciones);
         XLSX.utils.book_append_sheet(wb, ws_anotaciones, "Detalle de Ajustes");
     }
-
+    // SYNC v1.3: hoja "Detalle SKU", equivalente a la sección "DETALLE DE
+    // DESCUENTOS POR SKU" que exporta calculodecomisio.js — línea por línea de
+    // cada descuento de transporte/MP/Getnet, con vendedor, documento y fecha.
+    // Esta es la hoja que hacía falta para que el reporte exportado quedara
+    // completo y se pudiera reconstruir el desglose al reimportarlo.
+    const dataDetalleSku = [];
+    comisionesData.forEach(row => {
+        const grupos = [
+            { items: row.detalleTransporte || [], origen: 'Transporte' },
+            { items: row.detalleMP || [], origen: 'Mercado Pago' },
+            { items: row.detalleGetnet || [], origen: 'Getnet' },
+        ];
+        grupos.forEach(g => {
+            g.items.forEach(d => {
+                const fechaTexto = (d.fecha instanceof Date) ? formatDate(d.fecha) : (d.fecha || '—');
+                dataDetalleSku.push({
+                    'Vendedor': row.Vendedor,
+                    'SKU / Glosa': d.nombre || (d.sku || ''),
+                    'Documento': d.doc || '—',
+                    'Fecha Emisión': fechaTexto,
+                    'Origen': g.origen,
+                    'Monto Descuento': -Math.round(Math.abs(d.monto)),
+                });
+            });
+        });
+    });
+    if (dataDetalleSku.length > 0) {
+        const ws_detalleSku = XLSX.utils.json_to_sheet(dataDetalleSku);
+        XLSX.utils.book_append_sheet(wb, ws_detalleSku, "Detalle SKU");
+    }
     XLSX.writeFile(wb, "informe_comisiones_vista.xlsx");
 }
-
 // --- Funciones de Utilidad / Helpers ---
 const formatearDinero = (n) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(n);
 const formatDate = (date) => date.toLocaleDateString('es-CL', { timeZone: 'UTC' });
@@ -843,8 +1040,6 @@ function poblarSelectSimple(id, data, clear = false) {
     select.setChoices(uniqueData.map(v => ({ value: v, label: v })), 'value', 'label', false);
     if (clear) select.removeActiveItems();
 }
-
 </script>
-
 </body>
 </html>
